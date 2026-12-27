@@ -70,7 +70,7 @@
 
 <script>
 /* ===== सेटअप: नीचे वाली लाइन में अपने पासवर्ड का SHA-256 हैश लगाएँ (README देखें) ===== */
-const ADMIN_HASH = "PASTE_YOUR_SHA256_HASH_HERE";
+const ADMIN_HASH = "boss@2026december";
 
 const LISTS = {
   notices: { label: "सूचनाएँ", fields: [["title","शीर्षक"],["date","तारीख (YYYY-MM-DD)"],["body","विवरण","ta"]] },
@@ -177,7 +177,7 @@ function showApp() {
 }
 
 $("loginBtn").onclick = async () => {
-  const h = await sha256($("pw").value);
+const h = $("pw").value;
   if (h === ADMIN_HASH) { sessionStorage.setItem("adm", "1"); showApp(); }
   else $("loginErr").textContent = "गलत पासवर्ड।";
 };

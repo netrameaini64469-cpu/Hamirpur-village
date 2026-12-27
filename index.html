@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>हमीरपुर गाँव | कोटपूतली-बहरोड़, राजस्थान</title>
+<style>
+  :root { --green:#1f7a4d; --dark:#144d31; --bg:#f6f8f5; --card:#fff; --text:#222; --muted:#666; --accent:#f2a900; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Noto Sans Devanagari", "Mangal", Arial, sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+  header { background:linear-gradient(135deg,var(--green),var(--dark)); color:#fff; padding:40px 20px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:2.2rem; }
+  header p { margin:0; opacity:.92; }
+  nav { background:var(--dark); position:sticky; top:0; z-index:10; text-align:center; }
+  nav a { color:#fff; text-decoration:none; display:inline-block; padding:12px 14px; font-size:.95rem; }
+  nav a:hover { background:var(--green); }
+  main { max-width:1000px; margin:auto; padding:20px; }
+  section { background:var(--card); border-radius:12px; padding:22px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+  h2 { color:var(--green); margin-top:0; border-bottom:2px solid var(--accent); display:inline-block; padding-bottom:4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+  .card { border:1px solid #e3e8e1; border-radius:10px; padding:14px; background:#fbfdfb; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; color:var(--dark); }
+  .meta { color:var(--muted); font-size:.85rem; }
+  .phone { font-weight:600; color:var(--green); text-decoration:none; }
+  .emergency a { display:block; background:#fdecea; color:#b3261e; padding:12px; border-radius:10px; text-align:center; text-decoration:none; font-weight:700; }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  .stat { background:var(--bg); padding:10px 16px; border-radius:8px; }
+  footer { text-align:center; color:var(--muted); padding:20px; font-size:.9rem; }
+  .empty { color:var(--muted); font-style:italic; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="vname">हमीरपुर</h1>
+  <p id="vloc"></p>
+  <p id="vtag"></p>
+</header>
+
+<nav>
+  <a href="#about">परिचय</a>
+  <a href="#notices">सूचनाएँ</a>
+  <a href="#news">समाचार</a>
+  <a href="#schemes">योजनाएँ</a>
+  <a href="#contacts">संपर्क</a>
+  <a href="#emergency">आपातकाल</a>
+</nav>
+
+<main>
+  <section id="about">
+    <h2>गाँव परिचय</h2>
+    <p id="vabout"></p>
+    <div class="stats" id="vstats"></div>
+  </section>
+
+  <section id="notices">
+    <h2>सूचनाएँ</h2>
+    <div class="grid" id="lnotices"></div>
+  </section>
+
+  <section id="news">
+    <h2>ताज़ा समाचार</h2>
+    <div class="grid" id="lnews"></div>
+  </section>
+
+  <section id="schemes">
+    <h2>सरकारी योजनाएँ</h2>
+    <div class="grid" id="lschemes"></div>
+  </section>
+
+  <section id="contacts">
+    <h2>महत्वपूर्ण संपर्क</h2>
+    <div class="grid" id="lcontacts"></div>
+  </section>
+
+  <section id="emergency" class="emergency">
+    <h2>आपातकालीन नंबर</h2>
+    <div class="grid" id="lemergency"></div>
+  </section>
+</main>
+
+<footer>
+  © <span id="year"></span> हमीरपुर ग्राम पंचायत · <a href="admin.html" style="color:var(--muted)">एडमिन</a>
+</footer>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const empty = t => `<p class="empty">${t}</p>`;
+
+function render(d) {
+  const v = d.village;
+  document.title = `${v.name} गाँव | ${v.district}, ${v.state}`;
+  $("vname").textContent = v.name + " गाँव";
+  $("vloc").textContent = `${v.district}, ${v.state}${v.pincode ? " · पिनकोड " + v.pincode : ""}`;
+  $("vtag").textContent = v.tagline || "";
+  $("vabout").textContent = v.about || "";
+  $("vstats").innerHTML = [
+    v.population && `<div class="stat">जनसंख्या: <b>${esc(v.population)}</b></div>`,
+    v.area && `<div class="stat">क्षेत्रफल: <b>${esc(v.area)}</b></div>`,
+    v.sarpanch?.name && `<div class="stat">सरपंच: <b>${esc(v.sarpanch.name)}</b>${v.sarpanch.phone ? ` · <a class="phone" href="tel:${esc(v.sarpanch.phone)}">${esc(v.sarpanch.phone)}</a>` : ""}</div>`,
+    v.address && `<div class="stat">पता: ${esc(v.address)}</div>`,
+    v.email && `<div class="stat">ईमेल: ${esc(v.email)}</div>`
+  ].filter(Boolean).join("");
+
+  const list = (arr, fn, none) => (arr && arr.length) ? arr.map(fn).join("") : empty(none);
+
+  $("lnotices").innerHTML = list(d.notices, n =>
+    `<div class="card"><h3>${esc(n.title)}</h3><div class="meta">${esc(n.date)}</div><p>${esc(n.body)}</p></div>`, "अभी कोई सूचना नहीं है।");
+
+  $("lnews").innerHTML = list(d.news, n =>
+    `<div class="card"><h3>${esc(n.title)}</h3><div class="meta">${esc(n.date)}</div><p>${esc(n.body)}</p></div>`, "अभी कोई समाचार नहीं है।");
+
+  $("lschemes").innerHTML = list(d.schemes, s =>
+    `<div class="card"><div class="meta">${esc(s.category)}</div><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p>${s.link ? `<a href="${esc(s.link)}" target="_blank" rel="noopener">अधिक जानकारी →</a>` : ""}</div>`, "कोई योजना नहीं जोड़ी गई।");
+
+  $("lcontacts").innerHTML = list(d.contacts, c =>
+    `<div class="card"><h3>${esc(c.role)}</h3><p>${esc(c.name) || "—"}</p>${c.phone ? `<a class="phone" href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</div>`, "संपर्क जानकारी जल्द जोड़ी जाएगी।");
+
+  $("lemergency").innerHTML = list(d.emergency, e =>
+    `<a href="tel:${esc(e.number)}">${esc(e.name)}<br>${esc(e.number)}</a>`, "");
+}
+
+$("year").textContent = new Date().getFullYear();
+
+fetch("data.json", { cache: "no-store" })
+  .then(r => r.json())
+  .then(render)
+  .catch(() => {
+    document.querySelector("main").innerHTML =
+      `<section><p>डेटा लोड नहीं हो सका। कृपया वेबसाइट को सर्वर (GitHub Pages / Netlify) पर खोलें, सीधे फ़ाइल से नहीं।</p></section>`;
+  });
+</script>
+</body>
+</html>

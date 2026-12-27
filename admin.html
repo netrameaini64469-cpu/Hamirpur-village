@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>एडमिन पैनल | हमीरपुर</title>
+<style>
+  body { margin:0; font-family:"Noto Sans Devanagari", Arial, sans-serif; background:#f0f3ef; color:#222; }
+  header { background:#144d31; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+  header h1 { font-size:1.2rem; margin:0; }
+  button { background:#1f7a4d; color:#fff; border:0; padding:9px 14px; border-radius:6px; cursor:pointer; font-size:.9rem; }
+  button:hover { background:#144d31; }
+  button.danger { background:#b3261e; }
+  button.ghost { background:transparent; border:1px solid #fff; }
+  main { max-width:960px; margin:auto; padding:20px; }
+  section { background:#fff; border-radius:10px; padding:18px; margin-bottom:18px; box-shadow:0 1px 6px rgba(0,0,0,.06); }
+  h2 { margin:0 0 12px; color:#1f7a4d; font-size:1.15rem; }
+  label { display:block; font-size:.85rem; color:#555; margin:8px 0 3px; }
+  input, textarea { width:100%; padding:8px; border:1px solid #ccd5cc; border-radius:6px; font-family:inherit; font-size:.95rem; }
+  textarea { min-height:70px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .item { border:1px solid #e3e8e1; border-radius:8px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .item small { color:#666; }
+  .addbox { background:#f7faf7; border-radius:8px; padding:12px; margin-top:10px; }
+  .login { max-width:360px; margin:80px auto; background:#fff; padding:26px; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.1); }
+  .msg { color:#1f7a4d; font-size:.9rem; margin-left:8px; }
+  .err { color:#b3261e; font-size:.9rem; margin-top:8px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginView" class="login">
+  <h2 style="color:#1f7a4d;margin-top:0">एडमिन लॉगिन</h2>
+  <label>पासवर्ड</label>
+  <input type="password" id="pw" autocomplete="current-password">
+  <div style="margin-top:14px"><button id="loginBtn">लॉगिन</button></div>
+  <div class="err" id="loginErr"></div>
+</div>
+
+<!-- APP -->
+<div id="appView" class="hidden">
+  <header>
+    <h1>हमीरपुर · एडमिन पैनल</h1>
+    <div>
+      <span class="msg" id="status"></span>
+      <button id="downloadBtn">data.json डाउनलोड करें</button>
+      <button class="ghost" id="resetBtn">ड्राफ़्ट मिटाएँ</button>
+      <button class="ghost" id="logoutBtn">लॉगआउट</button>
+    </div>
+  </header>
+  <main>
+    <section>
+      <h2>गाँव की जानकारी</h2>
+      <div class="row" id="villageFields"></div>
+    </section>
+    <div id="lists"></div>
+    <section>
+      <h2>ज़रूरी नियम</h2>
+      <p style="font-size:.9rem;color:#555;line-height:1.7">
+        1. बदलाव अपने आप ब्राउज़र में सेव होते हैं।<br>
+        2. अंत में <b>data.json डाउनलोड करें</b> और उसे GitHub रिपॉज़िटरी में पुरानी फ़ाइल की जगह अपलोड करें (README देखें)।<br>
+        3. पासवर्ड बदलने के लिए README में दिया तरीका देखें।
+      </p>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ===== सेटअप: नीचे वाली लाइन में अपने पासवर्ड का SHA-256 हैश लगाएँ (README देखें) ===== */
+const ADMIN_HASH = "PASTE_YOUR_SHA256_HASH_HERE";
+
+const LISTS = {
+  notices: { label: "सूचनाएँ", fields: [["title","शीर्षक"],["date","तारीख (YYYY-MM-DD)"],["body","विवरण","ta"]] },
+  news:    { label: "ताज़ा समाचार", fields: [["title","शीर्षक"],["date","तारीख (YYYY-MM-DD)"],["body","विवरण","ta"]] },
+  schemes: { label: "सरकारी योजनाएँ", fields: [["category","श्रेणी (जैसे कृषि, स्वास्थ्य)"],["name","योजना का नाम"],["desc","संक्षिप्त विवरण","ta"],["link","आधिकारिक लिंक (URL)"]] },
+  contacts:{ label: "महत्वपूर्ण संपर्क", fields: [["role","पद/भूमिका"],["name","नाम"],["phone","फ़ोन नंबर"]] },
+  emergency:{ label: "आपातकालीन नंबर", fields: [["name","सेवा का नाम"],["number","नंबर"]] }
+};
+const VILLAGE_FIELDS = [
+  ["name","गाँव का नाम"],["district","जिला"],["state","राज्य"],["pincode","पिनकोड"],
+  ["tagline","टैगलाइन"],["population","जनसंख्या"],["area","क्षेत्रफल"],["address","पता"],["email","ईमेल"],
+  ["sarpanch.name","सरपंच का नाम"],["sarpanch.phone","सरपंच का फ़ोन"],["about","गाँव परिचय","ta"]
+];
+
+let D = null;
+const $ = id => document.getElementById(id);
+const DRAFT_KEY = "hameerpur_draft_v1";
+const status = t => { $("status").textContent = t; setTimeout(() => $("status").textContent = "", 2500); };
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function getPath(obj, path) { return path.split(".").reduce((o, k) => o?.[k], obj) ?? ""; }
+function setPath(obj, path, val) {
+  const k = path.split("."); const last = k.pop();
+  const t = k.reduce((o, key) => (o[key] ??= {}), obj); t[last] = val;
+}
+
+function save() { localStorage.setItem(DRAFT_KEY, JSON.stringify(D)); }
+
+function renderVillage() {
+  const wrap = $("villageFields"); wrap.innerHTML = "";
+  VILLAGE_FIELDS.forEach(([path, label, type]) => {
+    const div = document.createElement("div");
+    const l = document.createElement("label"); l.textContent = label;
+    const el = type === "ta" ? document.createElement("textarea") : document.createElement("input");
+    el.value = getPath(D.village, path);
+    el.oninput = () => { setPath(D.village, path, el.value); save(); };
+    div.append(l, el);
+    if (type === "ta") div.style.gridColumn = "1 / -1";
+    wrap.append(div);
+  });
+}
+
+function renderLists() {
+  const root = $("lists"); root.innerHTML = "";
+  Object.entries(LISTS).forEach(([key, cfg]) => {
+    const sec = document.createElement("section");
+    const h = document.createElement("h2"); h.textContent = cfg.label; sec.append(h);
+
+    const items = D[key] || [];
+    if (!items.length) {
+      const p = document.createElement("p"); p.style.color = "#888"; p.textContent = "कोई प्रविष्टि नहीं।"; sec.append(p);
+    }
+    items.forEach((it, idx) => {
+      const row = document.createElement("div"); row.className = "item";
+      const txt = document.createElement("div");
+      const main = it.title || it.name || it.role || "";
+      const sub = [it.date, it.phone, it.number, it.role && it.name].filter(Boolean).join(" · ");
+      txt.innerHTML = ""; const b = document.createElement("b"); b.textContent = main; const s = document.createElement("small"); s.textContent = " " + sub;
+      txt.append(b, document.createElement("br"), s);
+      const del = document.createElement("button"); del.className = "danger"; del.textContent = "हटाएँ";
+      del.onclick = () => { if (confirm("यह प्रविष्टि हटाएँ?")) { D[key].splice(idx, 1); save(); renderLists(); } };
+      row.append(txt, del); sec.append(row);
+    });
+
+    const box = document.createElement("div"); box.className = "addbox";
+    const r = document.createElement("div"); r.className = "row";
+    const inputs = {};
+    cfg.fields.forEach(([f, label, type]) => {
+      const d = document.createElement("div");
+      const l = document.createElement("label"); l.textContent = label;
+      const el = type === "ta" ? document.createElement("textarea") : document.createElement("input");
+      if (f === "date") el.placeholder = new Date().toISOString().slice(0, 10);
+      inputs[f] = el; d.append(l, el);
+      if (type === "ta") d.style.gridColumn = "1 / -1";
+      r.append(d);
+    });
+    const add = document.createElement("button"); add.textContent = "+ जोड़ें"; add.style.marginTop = "10px";
+    add.onclick = () => {
+      const entry = {};
+      cfg.fields.forEach(([f]) => entry[f] = inputs[f].value.trim());
+      if (key === "notices" || key === "news") { if (!entry.date) entry.date = new Date().toISOString().slice(0, 10); }
+      if (!entry.title && !entry.name && !entry.role) { alert("कृपया शीर्षक / नाम भरें।"); return; }
+      D[key] = D[key] || []; D[key].unshift(entry); save(); renderLists(); status("जोड़ा गया ✓");
+    };
+    box.append(r, add); sec.append(box);
+    root.append(sec);
+  });
+}
+
+function loadDraft() {
+  return fetch("data.json", { cache: "no-store" }).then(r => r.json()).then(fresh => {
+    const draft = localStorage.getItem(DRAFT_KEY);
+    D = draft ? JSON.parse(draft) : fresh;
+  });
+}
+
+function showApp() {
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  loadDraft().then(() => { renderVillage(); renderLists(); });
+}
+
+$("loginBtn").onclick = async () => {
+  const h = await sha256($("pw").value);
+  if (h === ADMIN_HASH) { sessionStorage.setItem("adm", "1"); showApp(); }
+  else $("loginErr").textContent = "गलत पासवर्ड।";
+};
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+
+$("logoutBtn").onclick = () => { sessionStorage.removeItem("adm"); location.reload(); };
+
+$("downloadBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(D, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "data.json"; a.click();
+  status("डाउनलोड हुआ ✓");
+};
+
+$("resetBtn").onclick = () => {
+  if (confirm("ब्राउज़र में सेव ड्राफ़्ट हटाएँ? (GitHub वाली फ़ाइल नहीं बदलेगी)")) { localStorage.removeItem(DRAFT_KEY); location.reload(); }
+};
+
+if (sessionStorage.getItem("adm") === "1") showApp();
+</script>
+</body>
+</html>
